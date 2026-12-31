@@ -214,6 +214,39 @@ jobs:
           path: build/*.deb
           if-no-files-found: error
 
+      - name: Inspect the built package and smoke test the binary
+        if: always()
+        run: |
+          {
+            echo "=== .deb files ==="
+            ls -l build/*.deb
+            sha256sum build/*.deb
+            echo "=== dpkg-deb --info ==="
+            dpkg-deb --info build/*.deb
+            echo "=== dpkg-deb --contents ==="
+            dpkg-deb --contents build/*.deb
+            echo "=== icon sizes ==="
+            for f in build/deb/*/usr/share/icons/hicolor/*/apps/warust.png; do
+              echo -n "$f: "; identify -format "%wx%h %b\n" "$f" 2>/dev/null || file "$f"
+            done
+            echo "=== desktop file ==="
+            cat build/deb/*/usr/share/applications/*.desktop
+          } >> ci-report.txt
+          set +e
+          export WEBKIT_DISABLE_COMPOSITING_MODE=1
+          xvfb-run -a timeout 45 ./target/release/warust > build/smoke.log 2>&1
+          SMOKE=$?
+          {
+            echo "=== smoke exit: ${SMOKE} (124 = still running after 45s) ==="
+            cat build/smoke.log
+            echo "=== webkit child processes seen after run ==="
+            pgrep -af "WebKit" | head -5
+            echo "=== session dirs ==="
+            find "$HOME/.local/share/warust" "$HOME/.cache/warust" -maxdepth 2 2>&1 | head -30
+            echo "=== config ==="
+            cat "$HOME/.config/warust/window.conf" 2>&1
+          } >> ci-report.txt
+
       - name: Commit report
         if: always()
         run: |
