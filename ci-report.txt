@@ -1,0 +1,24 @@
+helper run
+=== control ===
+Package: warust
+Version: 0.0.0~dev.7604459
+Architecture: amd64
+Maintainer: WArust contributors <warust@users.noreply.github.com>
+Installed-Size: 656
+Section: net
+Priority: optional
+Depends: libc6 (>= 2.34), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.10.0), libwebkitgtk-6.0-4 (>= 2.39.7)
+Homepage: https://github.com/justmearlandolol/WArust
+Description: unofficial desktop shell for WhatsApp Web
+ WArust opens the official https://web.whatsapp.com/ website in a small
+ native GTK4 window backed by the system WebKitGTK 6.0 engine. Cookies and
+ site storage are kept in a persistent, private per-user directory so the
+ device stays linked across restarts, for as long as WhatsApp allows it.
+ .
+ WArust is an unofficial wrapper for WhatsApp Web. It is not affiliated
+ with, endorsed by, or supported by WhatsApp or Meta.
+=== Depends only ===
+libc6 (>= 2.34), libgcc-s1 (>= 4.2), libglib2.0-0t64 (>= 2.54.0), libgtk-4-1 (>= 4.10.0), libwebkitgtk-6.0-4 (>= 2.39.7)
+=== file ===
+build/warust_0.0.0~dev.7604459_amd64.deb: Debian binary package (format 2.0), with control.tar.zst, data compression zst
+=== final status: failure ===
