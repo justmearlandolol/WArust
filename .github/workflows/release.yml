@@ -176,7 +176,10 @@ jobs:
           Description: unofficial desktop shell for WhatsApp Web
           CONTROL
           SHLIBS="$(cd build/dpkg && dpkg-shlibdeps -O -e"../../$STAGE/usr/bin/warust" \
-            | sed -e 's/^shlibs:Depends=//')"
+            | sed -e 's/^shlibs:Depends=//' \
+                  -e 's/libgtk-4-1 ([^)]*)/libgtk-4-1 (>= 4.10.0)/')"
+          # dpkg-shlibdeps only sees the symbols we link against; WArust is
+          # compiled against the GTK 4.10 API, so the floor is raised explicitly.
           echo "Computed runtime dependencies: ${SHLIBS}"
           echo "SHLIBS=${SHLIBS}" >> "$GITHUB_ENV"
           echo "--- ldd output for reference ---"
@@ -235,16 +238,28 @@ jobs:
       - name: Launch smoke test under Xvfb (informational)
         continue-on-error: true
         run: |
+          # GitHub runners cannot create the user namespaces that WebKitGTK's
+          # bubblewrap sandbox needs, so the sandbox is disabled for this test
+          # only. WArust itself always keeps WebKit's sandbox enabled.
+          export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
           export WEBKIT_DISABLE_COMPOSITING_MODE=1
+          export GTK_A11Y=none
           set +e
-          xvfb-run -a timeout 30 warust > build/warust.log 2>&1
-          STATUS=$?
-          set -euo pipefail
-          echo "exit status: ${STATUS} (124 = still running after 30s, which is the expected result)"
+          xvfb-run -a --server-args="-screen 0 1280x900x24" bash -c '
+            warust > build/warust.log 2>&1 &
+            APP=$!
+            sleep 30
+            echo "--- process ---"
+            ps -o pid,rss,etime,comm -p "$APP"
+            echo "--- children ---"
+            pgrep -af "WebKit" | head -5
+            kill "$APP"
+            wait "$APP"
+          '
           echo "--- application log ---"
           cat build/warust.log || true
           echo "--- session directory after launch ---"
-          ls -la "$HOME/.local/share/warust" 2>&1 || true
+          find "$HOME/.local/share/warust" -maxdepth 2 2>&1 | head -20
 
       - name: Uninstall and verify user data is preserved
         run: |

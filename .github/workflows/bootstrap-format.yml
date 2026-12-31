@@ -22,7 +22,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
             build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev \
-            dpkg-dev imagemagick xvfb
+            dpkg-dev imagemagick xvfb x11-apps xdotool
 
       - name: Install Rust stable
         run: |
@@ -40,7 +40,7 @@ jobs:
           restore-keys: ${{ runner.os }}-cargo-
 
       - name: Init report
-        run: echo "packaging test run" > ci-report.txt
+        run: echo "helper run" > ci-report.txt
       - name: Build release binary
         run: cargo build --release --locked
 
@@ -126,7 +126,10 @@ jobs:
           Description: unofficial desktop shell for WhatsApp Web
           CONTROL
           SHLIBS="$(cd build/dpkg && dpkg-shlibdeps -O -e"../../$STAGE/usr/bin/warust" \
-            | sed -e 's/^shlibs:Depends=//')"
+            | sed -e 's/^shlibs:Depends=//' \
+                  -e 's/libgtk-4-1 ([^)]*)/libgtk-4-1 (>= 4.10.0)/')"
+          # dpkg-shlibdeps only sees the symbols we link against; WArust is
+          # compiled against the GTK 4.10 API, so the floor is raised explicitly.
           echo "Computed runtime dependencies: ${SHLIBS}"
           echo "SHLIBS=${SHLIBS}" >> "$GITHUB_ENV"
           echo "--- ldd output for reference ---"
@@ -185,16 +188,28 @@ jobs:
       - name: Launch smoke test under Xvfb (informational)
         continue-on-error: true
         run: |
+          # GitHub runners cannot create the user namespaces that WebKitGTK's
+          # bubblewrap sandbox needs, so the sandbox is disabled for this test
+          # only. WArust itself always keeps WebKit's sandbox enabled.
+          export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
           export WEBKIT_DISABLE_COMPOSITING_MODE=1
+          export GTK_A11Y=none
           set +e
-          xvfb-run -a timeout 30 warust > build/warust.log 2>&1
-          STATUS=$?
-          set -euo pipefail
-          echo "exit status: ${STATUS} (124 = still running after 30s, which is the expected result)"
+          xvfb-run -a --server-args="-screen 0 1280x900x24" bash -c '
+            warust > build/warust.log 2>&1 &
+            APP=$!
+            sleep 30
+            echo "--- process ---"
+            ps -o pid,rss,etime,comm -p "$APP"
+            echo "--- children ---"
+            pgrep -af "WebKit" | head -5
+            kill "$APP"
+            wait "$APP"
+          '
           echo "--- application log ---"
           cat build/warust.log || true
           echo "--- session directory after launch ---"
-          ls -la "$HOME/.local/share/warust" 2>&1 || true
+          find "$HOME/.local/share/warust" -maxdepth 2 2>&1 | head -20
 
       - name: Uninstall and verify user data is preserved
         run: |
@@ -207,45 +222,28 @@ jobs:
           grep -q keep-me "$HOME/.local/share/warust/webkit/user-marker"
           echo "uninstall removed the package and preserved the user's session data"
 
-      - name: Upload .deb
-        uses: actions/upload-artifact@v4
-        with:
-          name: warust-deb
-          path: build/*.deb
-          if-no-files-found: error
 
-      - name: Inspect the built package and smoke test the binary
+      - name: Screenshot the running application
         if: always()
         run: |
-          {
-            echo "=== .deb files ==="
-            ls -l build/*.deb
-            sha256sum build/*.deb
-            echo "=== dpkg-deb --info ==="
-            dpkg-deb --info build/*.deb
-            echo "=== dpkg-deb --contents ==="
-            dpkg-deb --contents build/*.deb
-            echo "=== icon sizes ==="
-            for f in build/deb/*/usr/share/icons/hicolor/*/apps/warust.png; do
-              echo -n "$f: "; identify -format "%wx%h %b\n" "$f" 2>/dev/null || file "$f"
-            done
-            echo "=== desktop file ==="
-            cat build/deb/*/usr/share/applications/*.desktop
-          } >> ci-report.txt
-          set +e
+          export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
           export WEBKIT_DISABLE_COMPOSITING_MODE=1
-          xvfb-run -a timeout 45 ./target/release/warust > build/smoke.log 2>&1
-          SMOKE=$?
-          {
-            echo "=== smoke exit: ${SMOKE} (124 = still running after 45s) ==="
-            cat build/smoke.log
-            echo "=== webkit child processes seen after run ==="
-            pgrep -af "WebKit" | head -5
-            echo "=== session dirs ==="
-            find "$HOME/.local/share/warust" "$HOME/.cache/warust" -maxdepth 2 2>&1 | head -30
-            echo "=== config ==="
-            cat "$HOME/.config/warust/window.conf" 2>&1
-          } >> ci-report.txt
+          export GTK_A11Y=none
+          xvfb-run -a --server-args="-screen 0 1280x900x24" bash -c '
+            ./target/release/warust > build/shot.log 2>&1 &
+            APP=$!
+            sleep 35
+            import -window root ci-screenshot.png || xwd -root -silent | convert xwd:- ci-screenshot.png
+            echo "--- windows ---" > shot-info.txt
+            xdotool search --name "WArust" getwindowname %@ >> shot-info.txt 2>&1
+            echo "--- process tree ---" >> shot-info.txt
+            ps -o pid,ppid,rss,etime,comm -g "$(ps -o sid= -p $APP | tr -d " ")" >> shot-info.txt
+            echo "--- rss total kB ---" >> shot-info.txt
+            ps -o rss= -g "$(ps -o sid= -p $APP | tr -d " ")" | awk "{s+=\$1} END {print s}" >> shot-info.txt
+            kill "$APP"
+            wait "$APP"
+          '
+          { echo "=== screenshot info ==="; cat shot-info.txt; echo "=== log ==="; cat build/shot.log; } >> ci-report.txt
 
       - name: Commit report
         if: always()
@@ -253,8 +251,8 @@ jobs:
           git config user.name "warust-ci"
           git config user.email "warust@users.noreply.github.com"
           echo "=== final status: ${{ job.status }} ===" >> ci-report.txt
-          git add -A ci-report.txt build || true
-          git reset -q build || true
-          git add ci-report.txt
-          git commit -m "chore(ci): packaging report [skip ci]" || echo "nothing to commit"
+          rm -f ci-screenshot.png.bak
+          git add -A ci-report.txt
+          git add -f ci-screenshot.png 2>/dev/null || true
+          git commit -m "chore(ci): helper report [skip ci]" || echo "nothing to commit"
           git push origin "HEAD:${{ github.ref_name }}" || true
