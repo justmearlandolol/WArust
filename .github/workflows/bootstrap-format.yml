@@ -1,16 +1,18 @@
-name: bootstrap-format
+name: ci-helper
 
-# Temporary helper: generates Cargo.lock and applies rustfmt, then commits the
-# result back to the branch. This file is removed before the pull request is
-# finalised; `release.yml` is the only workflow WArust ships.
+# TEMPORARY development helper (removed before delivery).
+# Runs rustfmt, regenerates Cargo.lock, then records clippy/test/build output in
+# ci-report.txt and commits everything back to the branch.
 on:
+  push:
+    branches: ["arena/2f8d6886-warust"]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  format:
+  helper:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout branch
@@ -30,17 +32,47 @@ jobs:
             --component rustfmt --component clippy
           rustup default stable
 
-      - name: Generate lockfile and format
-        run: |
-          cargo generate-lockfile
-          cargo fmt --all
-          cargo metadata --format-version 1 > /dev/null || true
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-helper-${{ hashFiles('Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
 
-      - name: Commit and push
+      - name: Format and lock
         run: |
-          git config user.name "warust-bot"
+          cargo generate-lockfile 2>&1 | tee ci-report.txt
+          echo "=== cargo fmt ===" | tee -a ci-report.txt
+          cargo fmt --all 2>&1 | tee -a ci-report.txt
+          echo "=== cargo fmt --check (after formatting) ===" | tee -a ci-report.txt
+          cargo fmt --all -- --check 2>&1 | tee -a ci-report.txt
+
+      - name: Clippy
+        run: |
+          echo "=== cargo clippy ===" | tee -a ci-report.txt
+          cargo clippy --all-targets --all-features -- -D warnings 2>&1 | tee -a ci-report.txt
+        continue-on-error: true
+
+      - name: Test
+        run: |
+          echo "=== cargo test ===" | tee -a ci-report.txt
+          cargo test --all-features 2>&1 | tee -a ci-report.txt
+        continue-on-error: true
+
+      - name: Build
+        run: |
+          echo "=== cargo build --release ===" | tee -a ci-report.txt
+          cargo build --release --locked 2>&1 | tee -a ci-report.txt
+        continue-on-error: true
+
+      - name: Commit results
+        run: |
+          git config user.name "warust-ci"
           git config user.email "warust@users.noreply.github.com"
-          git add -A Cargo.lock src
+          git add -A
           git diff --cached --stat
-          git commit -m "chore: add Cargo.lock and apply rustfmt" || echo "nothing to commit"
+          git commit -m "chore(ci): rustfmt, Cargo.lock and build report [skip ci]" || echo "nothing to commit"
           git push origin "HEAD:${{ github.ref_name }}"
