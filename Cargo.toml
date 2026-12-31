@@ -1,0 +1,25 @@
+[package]
+name = "warust"
+version = "0.1.0"
+edition = "2021"
+description = "Minimal GTK4 + WebKitGTK desktop shell for the official WhatsApp Web"
+license = "MIT"
+readme = "README.md"
+keywords = ["gtk4", "webkitgtk", "whatsapp", "desktop"]
+categories = ["gui"]
+publish = false
+
+[[bin]]
+name = "warust"
+path = "src/main.rs"
+
+[dependencies]
+# GTK 4.6 is the oldest release we support (Linux Mint 21 / Ubuntu 22.04).
+gtk = { package = "gtk4", version = "0.11", features = ["v4_6"] }
+# WebKitGTK 6.0 bindings (GTK4-compatible API version of WebKitGTK).
+webkit = { package = "webkit6", version = "0.6" }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

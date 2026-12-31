@@ -1,0 +1,46 @@
+name: bootstrap-format
+
+# Temporary helper: generates Cargo.lock and applies rustfmt, then commits the
+# result back to the branch. This file is removed before the pull request is
+# finalised; `release.yml` is the only workflow WArust ships.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Install GTK4 and WebKitGTK development packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal \
+            --component rustfmt --component clippy
+          rustup default stable
+
+      - name: Generate lockfile and format
+        run: |
+          cargo generate-lockfile
+          cargo fmt --all
+          cargo metadata --format-version 1 > /dev/null || true
+
+      - name: Commit and push
+        run: |
+          git config user.name "warust-bot"
+          git config user.email "warust@users.noreply.github.com"
+          git add -A Cargo.lock src
+          git diff --cached --stat
+          git commit -m "chore: add Cargo.lock and apply rustfmt" || echo "nothing to commit"
+          git push origin "HEAD:${{ github.ref_name }}"
