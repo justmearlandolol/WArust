@@ -5,31 +5,19 @@
 === cargo fmt --check (after formatting) ===
 === cargo clippy ===
     Checking warust v0.1.0 (/home/runner/work/WArust/WArust)
-error: redundant closure
-   --> src/main.rs:653:37
-    |
-653 |         .connect_permission_request(|webview, request| handle_permission_request(webview, request));
-    |                                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ help: replace the closure with the function itself: `handle_permission_request`
-    |
-    = help: for further information visit https://clippy.rust-lang.org/rust-1.101.0/index.html#redundant_closure
-    = note: `-D clippy::redundant-closure` implied by `-D warnings`
-    = help: to override `-D warnings` add `#[allow(clippy::redundant_closure)]`
-
-error: could not compile `warust` (bin "warust") due to 1 previous error
-warning: build failed, waiting for other jobs to finish...
-error: could not compile `warust` (bin "warust" test) due to 1 previous error
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.36s
 === cargo test ===
    Compiling warust v0.1.0 (/home/runner/work/WArust/WArust)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.57s
      Running unittests src/main.rs (target/debug/build/warust/4ba2d499e090e179/out/warust-4ba2d499e090e179)
 
 running 9 tests
-test tests::allows_only_safe_external_schemes ... ok
 test tests::clamps_and_saves_window_geometry ... ok
-test tests::clamps_zoom_between_documented_limits ... ok
+test tests::allows_only_safe_external_schemes ... ok
 test tests::decodes_base64_payloads ... ok
 test tests::extracts_hosts_from_authorities ... ok
 test tests::keeps_whatsapp_navigation_inside_the_window ... ok
+test tests::clamps_zoom_between_documented_limits ... ok
 test tests::sanitises_download_file_names ... ok
 test tests::sends_other_websites_to_the_desktop_browser ... ok
 test tests::embeds_a_valid_png_logo ... ok
@@ -38,4 +26,4 @@ test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 === cargo build --release ===
    Compiling warust v0.1.0 (/home/runner/work/WArust/WArust)
-    Finished `release` profile [optimized] target(s) in 2.75s
+    Finished `release` profile [optimized] target(s) in 3.64s

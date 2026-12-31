@@ -649,7 +649,8 @@ fn navigation_uri(decision: &webkit::PolicyDecision) -> Option<String> {
 }
 
 fn wire_permissions(ui: &Rc<Ui>, app: &gtk::Application) {
-    ui.webview.connect_permission_request(handle_permission_request);
+    ui.webview
+        .connect_permission_request(handle_permission_request);
 
     let app = app.clone();
     ui.webview
