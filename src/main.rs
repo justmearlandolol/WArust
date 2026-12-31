@@ -351,8 +351,9 @@ fn activate(app: &gtk::Application) {
     // so a shutting-down web process cannot write the old session back to disk.
     apply_pending_session_wipe();
 
-    let ui = Rc::new(build_ui(app));
-    wire_events(&ui, app);
+    let session = create_network_session();
+    let ui = Rc::new(build_ui(app, &session));
+    wire_events(&ui, app, &session);
     ui.window.present();
 
     if read_geometry(&geometry_path()).maximized {
@@ -421,12 +422,11 @@ impl Ui {
     }
 }
 
-fn build_ui(app: &gtk::Application) -> Ui {
+fn build_ui(app: &gtk::Application, session: &webkit::NetworkSession) -> Ui {
     let geometry = read_geometry(&geometry_path());
-    let session = create_network_session();
 
     let webview = webkit::WebView::builder()
-        .network_session(&session)
+        .network_session(session)
         .hexpand(true)
         .vexpand(true)
         .build();
@@ -539,11 +539,11 @@ fn build_menu() -> gio::Menu {
 // Signal wiring
 // ---------------------------------------------------------------------------
 
-fn wire_events(ui: &Rc<Ui>, app: &gtk::Application) {
+fn wire_events(ui: &Rc<Ui>, app: &gtk::Application, session: &webkit::NetworkSession) {
     wire_loading_state(ui);
     wire_navigation(ui);
     wire_permissions(ui, app);
-    wire_downloads(ui);
+    wire_downloads(session);
     wire_actions(ui, app);
     wire_shortcuts(&ui.window);
     wire_window(ui);
@@ -663,7 +663,7 @@ fn wire_permissions(ui: &Rc<Ui>, app: &gtk::Application) {
                 .unwrap_or_else(|| APP_NAME.to_string());
             let desktop_notification = gio::Notification::new(&title);
             if let Some(body) = notification.body() {
-                desktop_notification.set_body(body.as_str());
+                desktop_notification.set_body(Some(body.as_str()));
             }
             app.send_notification(Some("warust-whatsapp"), &desktop_notification);
             true
@@ -726,8 +726,10 @@ version and desktop environment, and calls may not work everywhere."
     true
 }
 
-fn wire_downloads(ui: &Rc<Ui>) {
-    ui.webview.connect_download_started(|_webview, download| {
+fn wire_downloads(session: &webkit::NetworkSession) {
+    // In the WebKitGTK 6.0 API the download lifecycle hangs off the network
+    // session rather than the web view.
+    session.connect_download_started(|_session, download| {
         // Save into ~/Downloads with a sanitised, unique name instead of
         // silently failing or overwriting an existing file.
         let download = download.clone();
@@ -825,8 +827,8 @@ fn wire_shortcuts(window: &gtk::ApplicationWindow) {
         match gtk::ShortcutTrigger::parse_string(accelerator) {
             Some(trigger) => {
                 let action = gtk::NamedAction::new(action_name);
-                let shortcut = gtk::Shortcut::new(Some(&trigger), Some(&action));
-                controller.add_shortcut(&shortcut);
+                let shortcut = gtk::Shortcut::new(Some(trigger), Some(action));
+                controller.add_shortcut(shortcut);
             }
             None => warn(&format!("ignoring unparsable shortcut {accelerator}")),
         }
