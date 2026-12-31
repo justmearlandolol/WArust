@@ -650,9 +650,7 @@ fn navigation_uri(decision: &webkit::PolicyDecision) -> Option<String> {
 
 fn wire_permissions(ui: &Rc<Ui>, app: &gtk::Application) {
     ui.webview
-        .connect_permission_request(|webview, request| {
-            handle_permission_request(webview, request)
-        });
+        .connect_permission_request(|webview, request| handle_permission_request(webview, request));
 
     let app = app.clone();
     ui.webview
@@ -672,7 +670,10 @@ fn wire_permissions(ui: &Rc<Ui>, app: &gtk::Application) {
         });
 }
 
-fn handle_permission_request(webview: &webkit::WebView, request: &webkit::PermissionRequest) -> bool {
+fn handle_permission_request(
+    webview: &webkit::WebView,
+    request: &webkit::PermissionRequest,
+) -> bool {
     if request.is::<webkit::GeolocationPermissionRequest>() {
         // WhatsApp Web has no legitimate need for the user's location.
         request.deny();
@@ -799,9 +800,7 @@ to link this computer again by scanning the QR code.",
     }
     {
         let ui_clone = ui.clone();
-        add_action(&ui.window, "about", move || {
-            show_about(&ui_clone.window)
-        });
+        add_action(&ui.window, "about", move || show_about(&ui_clone.window));
     }
 }
 
@@ -1205,7 +1204,10 @@ fn apply_pending_session_wipe() {
             continue;
         }
         if let Err(error) = std::fs::remove_dir_all(&directory) {
-            warn(&format!("could not remove {}: {error}", directory.display()));
+            warn(&format!(
+                "could not remove {}: {error}",
+                directory.display()
+            ));
         }
     }
 
@@ -1308,7 +1310,13 @@ fn sanitize_filename(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let cleaned: String = base
         .chars()
-        .map(|character| if character.is_control() { '_' } else { character })
+        .map(|character| {
+            if character.is_control() {
+                '_'
+            } else {
+                character
+            }
+        })
         .collect();
     let trimmed = cleaned.trim().trim_matches('.').trim().to_string();
     if trimmed.is_empty() {
@@ -1425,7 +1433,10 @@ mod tests {
             classify_uri("https://evil-whatsapp.com/"),
             UriAction::OpenExternal
         );
-        assert_eq!(classify_uri("http://example.com/a"), UriAction::OpenExternal);
+        assert_eq!(
+            classify_uri("http://example.com/a"),
+            UriAction::OpenExternal
+        );
     }
 
     #[test]
