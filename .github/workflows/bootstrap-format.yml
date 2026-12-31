@@ -245,27 +245,17 @@ jobs:
           '
           { echo "=== screenshot info ==="; cat shot-info.txt; echo "=== log ==="; cat build/shot.log; } >> ci-report.txt
 
-      - name: Open the About dialog and screenshot it
+      - name: Inspect control metadata
         if: always()
         run: |
-          export WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1
-          export WEBKIT_DISABLE_COMPOSITING_MODE=1
-          export GTK_A11Y=none
-          dbus-run-session -- xvfb-run -a --server-args="-screen 0 1280x900x24" bash -c '
-            ./target/release/warust > build/about.log 2>&1 &
-            APP=$!
-            sleep 25
-            gdbus call --session --dest org.warust.WArust \
-              --object-path /org/warust/WArust \
-              --method org.gtk.Actions.Activate about "[]" "{}" 2>&1 || echo "gdbus activate failed"
-            sleep 4
-            import -window root ci-about.png
-            echo "--- windows ---"
-            xdotool search --name "WArust" getwindowname %@ 2>&1
-            kill "$APP" || true
-            wait "$APP" || true
-          '
-          { echo "=== about dialog log ==="; cat build/about.log; } >> ci-report.txt
+          {
+            echo "=== control ==="
+            dpkg-deb -f build/*.deb
+            echo "=== Depends only ==="
+            dpkg-deb -f build/*.deb Depends
+            echo "=== file ==="
+            file build/*.deb
+          } >> ci-report.txt
 
       - name: Commit report
         if: always()
@@ -275,6 +265,6 @@ jobs:
           echo "=== final status: ${{ job.status }} ===" >> ci-report.txt
           rm -f ci-screenshot.png.bak
           git add -A ci-report.txt
-          git add -f ci-screenshot.png ci-about.png 2>/dev/null || true
+          true
           git commit -m "chore(ci): helper report [skip ci]" || echo "nothing to commit"
           git push origin "HEAD:${{ github.ref_name }}" || true
