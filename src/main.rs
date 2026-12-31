@@ -528,7 +528,7 @@ fn build_menu() -> gio::Menu {
     menu.append_section(None, &session);
 
     let help = gio::Menu::new();
-    help.append(Some("About WArust"), Some("win.about"));
+    help.append(Some("About WArust"), Some("app.about"));
     help.append(Some("Quit"), Some("app.quit"));
     menu.append_section(None, &help);
 
@@ -545,6 +545,7 @@ fn wire_events(ui: &Rc<Ui>, app: &gtk::Application, session: &webkit::NetworkSes
     wire_permissions(ui, app);
     wire_downloads(session);
     wire_actions(ui, app);
+    wire_app_actions(app);
     wire_shortcuts(&ui.window);
     wire_window(ui);
 }
@@ -800,10 +801,6 @@ to link this computer again by scanning the QR code.",
             );
         });
     }
-    {
-        let ui_clone = ui.clone();
-        add_action(&ui.window, "about", move || show_about(&ui_clone.window));
-    }
 }
 
 fn wire_shortcuts(window: &gtk::ApplicationWindow) {
@@ -846,6 +843,21 @@ fn wire_window(ui: &Rc<Ui>) {
         save_geometry(&close_ui.window);
         glib::Propagation::Proceed
     });
+}
+
+/// Application-level actions, so they are also reachable through D-Bus and
+/// accessibility tooling (`org.gtk.Actions.Activate`).
+fn wire_app_actions(app: &gtk::Application) {
+    let app_clone = app.clone();
+    let action = gio::SimpleAction::new("about", None);
+    action.connect_activate(move |_action, _parameter| {
+        if let Some(window) = app_clone.active_window() {
+            if let Ok(window) = window.downcast::<gtk::ApplicationWindow>() {
+                show_about(&window);
+            }
+        }
+    });
+    app.add_action(&action);
 }
 
 fn add_action<F: Fn() + 'static>(window: &gtk::ApplicationWindow, name: &str, handler: F) {

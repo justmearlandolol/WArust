@@ -287,6 +287,17 @@ Firefox session you already had open is another.
 
 ---
 
+## Troubleshooting
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `error while loading shared libraries: libwebkitgtk-6.0.so.4` | The WebKitGTK 6.0 runtime is missing. Install it with `sudo apt install libwebkitgtk-6.0-4`. The `.deb` declares this dependency, so this only happens with a hand-copied binary. |
+| "Could not load WhatsApp Web" screen | No network, a captive portal, or a proxy that blocks `web.whatsapp.com`. The retry button re-requests the page. |
+| Window stays blank and the log mentions `bwrap`/`Failed RTM_NEWADDR` | WebKitGTK's bubblewrap sandbox needs user namespaces, which some containers and hardened kernels block. WArust deliberately does **not** disable the sandbox; run it in a normal desktop session. |
+| No notifications | No notification daemon on the session, or the permission prompt was declined. |
+| Icon missing in the task switcher (Wayland) | The desktop entry must be installed (`/usr/share/applications/org.warust.WArust.desktop`); launching the raw binary from a terminal will not show the themed icon. |
+| QR code does not appear | WhatsApp Web failed to reach its servers, or the linked-device limit of your account is reached. Check in a normal browser first. |
+
 ## License
 
 MIT — see [LICENSE](LICENSE). The bundled icon is derived from the WhatsApp logo
